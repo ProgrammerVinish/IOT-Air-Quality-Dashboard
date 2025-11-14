@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IoT Smart Dashboard</title>
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      background: linear-gradient(135deg, #0a0f24, #1c2340);
+      color: #e0e0e0;
+      font-family: "Poppins", sans-serif;
+      padding-bottom: 50px;
+    }
+
+    .navbar {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .card {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(15px);
+      border-radius: 20px;
+      color: #e0e0e0;
+      padding: 20px;
+      transition: 0.3s;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .value {
+      font-size: 2.5rem;
+      font-weight: bold;
+    }
+
+    .card-icon {
+      font-size: 2.5rem;
+      margin-bottom: 15px;
+      color: #ffffff;
+    }
+
+    .card-title-custom {
+      font-size: 1.2rem;
+      font-weight: 500;
+      margin-bottom: 10px;
+    }
+
+    .status-good {
+      color: #28a745;
+      /* Bootstrap success green */
+    }
+
+    .status-bad {
+      color: #dc3545;
+      /* Bootstrap danger red */
+    }
+
+    .chart-container {
+      display: flex;
+      flex-direction: column;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 20px;
+      border-radius: 20px;
+      margin-top: 20px;
+      width: 50%;
+      height: 50%;
+    }
+
+    #ai-summary {
+      font-size: 1.1rem;
+      line-height: 1.7;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 20px;
+      border-radius: 15px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-dark px-4 py-3">
+    <h3 class="m-auto text-white">🌐 IoT Monitoring Dashboard</h3>
+  </nav>
+
+  <div class="chart-container mt-4">
+    <h4 class="text-center">Temperature Trend</h4>
+    <canvas id="tempChart"></canvas>
+  </div>
+  
+  <div class="chart-container mt-4">
+    <h4 class="text-center">Humidity Trend</h4>
+    <canvas id="humChart"></canvas>
+  </div>
+
+  <div class="container mt-4">
+    <div class="row g-4">
+      <!-- Temperature Card -->
+      <div class="col-md-4">
+        <div class="card text-center">
+          <div class="card-icon"><i class="bi bi-thermometer-half"></i></div>
+          <h4 class="card-title-custom">Temperature</h4>
+          <div id="temp" class="value">--°C</div>
+          <p id="temp-status" class="status-good">Loading...</p>
+        </div>
+      </div>
+
+      <!-- Humidity Card -->
+      <div class="col-md-4">
+        <div class="card text-center">
+          <div class="card-icon"><i class="bi bi-droplet-half"></i></div>
+          <h4 class="card-title-custom">Humidity</h4>
+          <div id="hum" class="value">--%</div>
+          <p id="hum-status" class="status-good">Loading...</p>
+        </div>
+      </div>
+
+      
+
+      <!-- Device Status -->
+      <div class="col-md-4">
+        <div class="card text-center">
+          <div class="card-icon"><i class="bi bi-hdd-network"></i></div>
+          <h4 class="card-title-custom">Device Status</h4>
+          <div id="device-status" class="value status-good">ONLINE</div>
+          <p id="last-update">Last update: --</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chart Section -->
+    <div class="chart-container mt-4">
+      <canvas id="iotChart"></canvas>
+    </div>
+
+    <!-- AI Summary Section -->
+    <h3 class="mt-4 text-white">🤖 AI Analysis</h3>
+    <div id="ai-summary">Loading summary...</div>
+  </div>
+
+  <script>
+    const channelID = 3163680;
+    const apiKey = "YOUR_READ_API_KEY";
+
+    const chartCtx = document.getElementById("iotChart").getContext("2d");
+
+    const iotChart = new Chart(chartCtx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "Temperature (°C)",
+            borderColor: "#ff6384",
+            data: [],
+            tension: 0.3,
+          },
+          {
+            label: "Humidity (%)",
+            borderColor: "#36a2eb",
+            data: [],
+            tension: 0.3,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        scales: { y: { beginAtZero: true } },
+      },
+    });
+    // Create gradient for Temperature chart
+const tempCtx = document.getElementById("tempChart").getContext("2d");
+const tempGradient = tempCtx.createLinearGradient(0, 0, 0, 300);
+tempGradient.addColorStop(0, "rgba(255, 99, 132, 0.5)");
+tempGradient.addColorStop(1, "rgba(255, 99, 132, 0.0)");
+
+const tempChart = new Chart(tempCtx, {
+  type: "line",
+  data: {
+    labels: [],
+    datasets: [{
+      label: "Temperature (°C)",
+      data: [],
+      borderColor: "rgb(255, 99, 132)",
+      backgroundColor: tempGradient,
+      fill: true,
+      tension: 0.4,
+      borderWidth: 2,
+      pointRadius: 0
+    }]
+  },
+  options: {
+    responsive: true,
+    scales: {
+      x: { grid: { display: false } },
+      y: { grid: { display: false } }
+    },
+    plugins: { legend: { display: false } }
+  }
+});
+
+// Create gradient for Humidity chart
+const humCtx = document.getElementById("humChart").getContext("2d");
+const humGradient = humCtx.createLinearGradient(0, 0, 0, 300);
+humGradient.addColorStop(0, "rgba(0, 200, 255, 0.5)");
+humGradient.addColorStop(1, "rgba(0, 200, 255, 0.0)");
+
+const humChart = new Chart(humCtx, {
+  type: "line",
+  data: {
+    labels: [],
+    datasets: [{
+      label: "Humidity (%)",
+      data: [],
+      borderColor: "rgb(0, 200, 255)",
+      backgroundColor: humGradient,
+      fill: true,
+      tension: 0.4,
+      borderWidth: 2,
+      pointRadius: 0
+    }]
+  },
+  options: {
+    responsive: true,
+    scales: {
+      x: { grid: { display: false } },
+      y: { grid: { display: false } }
+    },
+    plugins: { legend: { display: false } }
+  }
+});
+
+    async function fetchData() {
+      const url = `https://api.thingspeak.com/channels/${channelID}/feeds.json?results=30&api_key=${apiKey}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const feeds = data.feeds;
+
+      let tempArr = feeds.map((f) => parseFloat(f.field1));
+      let humArr = feeds.map((f) => parseFloat(f.field2));
+      let timeArr = feeds.map((f) => f.created_at.substring(11, 19));
+
+      // Latest readings
+      const latestTemp = tempArr[tempArr.length - 1];
+      const latestHum = humArr[humArr.length - 1];
+
+      document.getElementById("temp").innerHTML = latestTemp + "°C";
+      document.getElementById("hum").innerHTML = latestHum + "%";
+      document.getElementById("last-update").innerHTML =
+        "Last update: " + timeArr[timeArr.length - 1];
+
+      // Update Temperature Chart
+      tempChart.data.labels = timeArr;
+      tempChart.data.datasets[0].data = tempArr;
+      tempChart.update();
+
+      // Update Humidity Chart
+      humChart.data.labels = timeArr;
+      humChart.data.datasets[0].data = humArr;
+      humChart.update();
+
+      // Status Logic
+      document.getElementById("temp-status").innerHTML =
+        latestTemp > 35
+          ? '<span class="status-bad">High Temperature!</span>'
+          : '<span class="status-good">Normal</span>';
+
+      document.getElementById("hum-status").innerHTML =
+        latestHum > 85
+          ? '<span class="status-bad">Too Humid!</span>'
+          : '<span class="status-good">Comfortable</span>';
+
+      // Device status
+      document.getElementById("device-status").innerHTML = "ONLINE";
+
+      // Update Chart
+      iotChart.data.labels = timeArr;
+      iotChart.data.datasets[0].data = tempArr;
+      iotChart.data.datasets[1].data = humArr;
+      iotChart.update();
+
+      // AI Summary
+      updateAISummary(latestTemp, latestHum);
+    }
+
+    function updateAISummary(temp, hum) {
+      let summary = "";
+
+      if (temp > 35) {
+        summary += "🔥 The temperature is high. Consider cooling the environment.<br>";
+      } else {
+        summary += "🌤 The temperature is within a normal range.<br>";
+      }
+
+      if (hum > 85) {
+        summary += "💦 Humidity is very high. Possible discomfort detected.<br>";
+      } else {
+        summary += "💧 Humidity is comfortable.<br>";
+      }
+
+      summary += "📊 Data is updating every 15 seconds.";
+
+      document.getElementById("ai-summary").innerHTML = summary;
+    }
+
+    // Auto Refresh
+    setInterval(fetchData, 15000);
+    fetchData();
+  </script>
+</body>
+
+</html>
